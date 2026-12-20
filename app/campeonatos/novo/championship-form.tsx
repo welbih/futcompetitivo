@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuthenticatedPermission } from "../../components/use-admin-permission";
 import Link from "next/link";
 import type { OfficialClassification } from "../[id]/provisional-standings";
 import type { SchedulePhase } from "../[id]/championship-schedule";
@@ -15,6 +16,7 @@ export type Participant = { id: number; ativo: boolean; jogador: { id: number; n
 export type Championship = { classificacaoAtual?: OfficialClassification | null; participantesDesistentes?: number[]; aguardandoMataMata?: boolean; substituicoesMataMata?: Record<string, number>; classificacaoPorRodada?: OfficialClassification[]; fases?: SchedulePhase[]; status: string; id: number; edicao: number; organizacao: Organization; participantes: Participant[] };
 
 export default function ChampionshipForm({ initial, onSaved, onCancel }: { initial?: Championship; onSaved?: (championship: Championship) => void; onCancel?: () => void }) {
+  const authenticated = useAuthenticatedPermission();
   const [organizationId, setOrganizationId] = useState(initial ? String(initial.organizacao.id) : "");
   const [edition, setEdition] = useState(initial ? String(initial.edicao) : "");
   const editionIsValid = edition.trim() !== "" && Number.isInteger(Number(edition)) && Number(edition) > 0 && Number(edition) <= 2147483647;
@@ -57,9 +59,10 @@ export default function ChampionshipForm({ initial, onSaved, onCancel }: { initi
   }
   useEffect(() => { void loadOptions(); }, []);
 
+  if (!authenticated) return <p className="form-note" role="status">Entre na sua conta pelo menu para criar ou editar campeonatos.</p>;
   return <><form className="creation-panel" aria-busy={loading || pending} onSubmit={async (event) => {
     event.preventDefault();
-    if (submitting.current) return;
+    if (!authenticated || submitting.current) return;
     setError("");
     if (!organizationId || !editionIsValid) { setError("Selecione uma organização e informe uma edição inteira e positiva."); return; }
     if (selected.length < 4) { setError("Adicione pelo menos 4 participantes."); return; }

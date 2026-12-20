@@ -1,3 +1,4 @@
+import { requireAuthenticated } from "../auth/authenticated";
 import { apiFetch as upstream } from "../auth/session";
 
 export async function GET() {
@@ -15,6 +16,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const authenticationError = await requireAuthenticated(request);
+  if (authenticationError) return authenticationError;
   let data;
   try { data = await request.json(); }
   catch { return Response.json({ detail: "Dados inválidos." }, { status: 400 }); }

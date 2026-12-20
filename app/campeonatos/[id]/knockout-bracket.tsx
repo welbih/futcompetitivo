@@ -6,7 +6,7 @@ import { knockoutParticipantCount, knockoutTies } from "./knockout-ties";
 import { useRef, useState } from "react";
 import Image from "next/image";
 import { validYoutubeUrl } from "../../components/youtube-url";
-import { useAdminPermission } from "../../components/use-admin-permission";
+import { useAdminPermission, useAuthenticatedPermission } from "../../components/use-admin-permission";
 import { canOptimizeTeamLogo, teamLogoSource } from "../../equipes/logo-sources";
 import type { Championship, Participant } from "../novo/championship-form";
 import type { KnockoutTie, SchedulePhase } from "./championship-schedule";
@@ -39,6 +39,7 @@ function Logo({ participant }: { participant: Participant }) {
     }} /> : participant.equipe.nome.slice(0, 2).toUpperCase()}</span>;
 }
 export default function KnockoutBracket({ championship, onUpdated, embedded = false, readOnly = false }: { readOnly?: boolean; embedded?: boolean; championship: Championship; onUpdated: (updated: Championship) => void }) {
+  const authenticated = useAuthenticatedPermission();
   const adminPermission = useAdminPermission(!readOnly);
   const isAdmin = !readOnly && adminPermission;
   const motion = useLayoutTransition(JSON.stringify([championship.fases, championship.participantesDesistentes]));
@@ -59,7 +60,7 @@ export default function KnockoutBracket({ championship, onUpdated, embedded = fa
   const selectedTie = selected ? phases.flatMap(phase => knockoutTies(phase)).find(tie => tie.partidas.some(match => match.id === selected.id)) : undefined;
   const decidingLeg = !!selectedTie && selectedTie.partidas.at(-1)?.id === selected?.id && selectedTie.partidas.length >= legCount(selectedTie);
   const aggregateDifference = selected ? (selectedTie?.partidas.filter(match => match.id !== selected.id).reduce((sum, match) => sum + (match.resultado ? (match.mandante.id === selected.mandante.id ? 1 : -1) * (match.resultado.golsMandante - match.resultado.golsVisitante) : 0), 0) || 0) : 0;
-  const editable = !readOnly && championship.status === "EM_ANDAMENTO";
+  const editable = authenticated && !readOnly && championship.status === "EM_ANDAMENTO";
 
   async function downloadBracket(phaseId: number, width: number, height: number) {
     const bracket = brackets.current.get(phaseId);
@@ -129,7 +130,7 @@ export default function KnockoutBracket({ championship, onUpdated, embedded = fa
     {!embedded && <div className="schedule-view-options" role="group" aria-label="Visualização do campeonato"><button type="button" aria-pressed={view === "bracket"} onClick={() => setView("bracket")}>Mata a mata</button><button type="button" aria-pressed={view === "scorers"} onClick={() => setView("scorers")}>Artilheiro</button></div>}
     <header className={styles.heading}><div><p className="eyebrow">O CAMINHO ATÉ A TAÇA</p><h2 id="knockout-title">{view === "bracket" ? "Mata a mata" : "Artilheiro"}</h2><p>{view === "bracket" ? "Confira os confrontos de cada etapa até a final" : "Os jogadores que mais balançaram a rede"}</p></div><span className={styles.badge}>ELIMINATÓRIO</span></header>
     {view === "scorers" ? <ChampionshipScorers rounds={allRounds} participants={championship.participantes} final={final} /> : <>
-    <p className={styles.hint}>{readOnly ? "Acompanhe os resultados e avanços ao vivo. Use as opções para escolher a visualização." : editable ? "Selecione uma partida da etapa em andamento para registrar o placar. A próxima etapa é liberada ao concluir todos os jogos." : "Campeonato finalizado. Confira o caminho do campeão."} Arraste a barra horizontal para explorar o chaveamento.</p>
+    <p className={styles.hint}>{readOnly || !authenticated ? "Acompanhe os resultados e avanços ao vivo. Use as opções para escolher a visualização." : editable ? "Selecione uma partida da etapa em andamento para registrar o placar. A próxima etapa é liberada ao concluir todos os jogos." : "Campeonato finalizado. Confira o caminho do campeão."} Arraste a barra horizontal para explorar o chaveamento.</p>
     {phases.map(phase => {
       const rounds = [...phase.rodadas].sort((a,b) => a.numero-b.numero);
       const ties = knockoutTies(phase);
@@ -281,6 +282,6 @@ export default function KnockoutBracket({ championship, onUpdated, embedded = fa
       </div>;
     })}
     </>}
-    {selected && <MatchResultDialog key={selected.id} championshipId={championship.id} match={selected} knockout={decidingLeg} aggregateDifference={aggregateDifference} onClose={()=>setSelected(null)} onSaved={onUpdated}/>}
+    {selected && authenticated && <MatchResultDialog key={selected.id} championshipId={championship.id} match={selected} knockout={decidingLeg} aggregateDifference={aggregateDifference} onClose={()=>setSelected(null)} onSaved={onUpdated}/>}
   </section>;
 }

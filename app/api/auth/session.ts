@@ -15,8 +15,11 @@ export function sessionUser(token: string) {
 
 export async function apiFetch(path: string, init?: RequestInit) {
   const token = (await cookies()).get(sessionCookie)?.value;
+  const user = token ? sessionUser(token) : null;
+  const writing = !["GET", "HEAD", "OPTIONS"].includes((init?.method || "GET").toUpperCase());
+  if (writing && !user) return Response.json({ detail: "Entre na sua conta para continuar." }, { status: 401 });
   const headers = new Headers(init?.headers);
-  if (token && sessionUser(token)) headers.set("Authorization", `Bearer ${token}`);
+  if (token && user) headers.set("Authorization", `Bearer ${token}`);
   return fetch(`${apiBase()}${path}`, { ...init, headers, cache: "no-store", signal: AbortSignal.timeout(15000) });
 }
 

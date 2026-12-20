@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useAdminPermission } from "./use-admin-permission";
+import { useAdminPermission, useAuthenticatedPermission } from "./use-admin-permission";
 import ChampionshipDeleteMenu from "./championship-delete-menu";
 import type { Championship, Participant } from "../campeonatos/novo/championship-form";
 import { championshipChampion } from "./championship-champion";
@@ -15,6 +15,7 @@ export default function ResourceList({ resource, title, description }: { resourc
   const [error, setError] = useState("");
   const [organization, setOrganization] = useState("");
   const [champion, setChampion] = useState("");
+  const authenticated = useAuthenticatedPermission();
   const isAdmin = useAdminPermission(resource === "campeonatos");
 
   useEffect(() => {
@@ -37,7 +38,7 @@ export default function ResourceList({ resource, title, description }: { resourc
   const champions = [...new Map(championships.filter(item => item.champion).map(item => [String(item.champion!.jogador.id), item.champion!.jogador])).values()].sort((a, b) => (a.apelido || a.nome).localeCompare(b.apelido || b.nome, "pt-BR"));
   const visible = resource === "campeonatos" ? championships.filter(item => (!organization || String(item.entry.organizacao?.id) === organization) && (!champion || String(item.champion?.jogador.id) === champion)).map(item => item.entry).sort((a, b) => (b.edicao || 0) - (a.edicao || 0) || b.id - a.id) : entries;
 
-  return <main className="resource-page"><p className="eyebrow">FUTEBOL COMPETITIVO / SUA ARENA</p><div className="resource-heading"><div><h1>{title}</h1><p>{description}</p></div>{resource === "campeonatos" && <Link href="/campeonatos/novo" className="header-cta">Criar campeonato ↗</Link>}</div>
+  return <main className="resource-page"><p className="eyebrow">FUTEBOL COMPETITIVO / SUA ARENA</p><div className="resource-heading"><div><h1>{title}</h1><p>{description}</p></div>{resource === "campeonatos" && authenticated && <Link href="/campeonatos/novo" className="header-cta">Criar campeonato ↗</Link>}</div>
     {resource === "campeonatos" && <div className="championship-filters">
       <label htmlFor="championship-organization">Organização<select id="championship-organization" value={organization} onChange={event => setOrganization(event.target.value)}><option value="">Todas as organizações</option>{organizations.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}</select></label>
       <label htmlFor="championship-champion">Campeão<select id="championship-champion" value={champion} onChange={event => setChampion(event.target.value)}><option value="">Todos os campeões</option>{champions.map(item => <option key={item.id} value={item.id}>{item.apelido || item.nome}</option>)}</select></label>

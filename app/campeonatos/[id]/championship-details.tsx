@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useChampionshipLive } from "./use-championship-live";
-import { useAdminPermission } from "../../components/use-admin-permission";
+import { useAdminPermission, useAuthenticatedPermission } from "../../components/use-admin-permission";
 import ManualSchedule from "./manual-schedule";
 import { validPartialSchedule, type ScheduledRound } from "../partial-schedule";
 import ManualTies from "./manual-ties";
@@ -39,6 +39,7 @@ export default function ChampionshipDetails() {
   const [qualifiers, setQualifiers] = useState("");
   const [amount, setAmount] = useState("");
   const submitting = useRef(false);
+  const authenticated = useAuthenticatedPermission();
   const isAdmin = useAdminPermission();
   const [groupQuantity, setGroupQuantity] = useState("2");
   const [groupMode, setGroupMode] = useState("automatic");
@@ -48,7 +49,7 @@ export default function ChampionshipDetails() {
   if (removed) return <main className="resource-page"><h1>Campeonato removido</h1><p>Este campeonato foi excluído. A conexão ao vivo foi encerrada.</p><Link href="/campeonatos" className="back-link">← Voltar aos campeonatos</Link></main>;
   if (!championship) return <main className="resource-page"><Link href="/campeonatos" className="back-link">← Campeonatos</Link>{(error || liveError) ? <div role="alert" className="form-error"><p>{error || liveError}</p><button type="button" className="retry-button" onClick={() => window.location.reload()}>Tentar novamente</button></div> : <p role="status">Carregando campeonato…</p>}</main>;
 
-  const canManage = championship.status === "CRIADO";
+  const canManage = authenticated && championship.status === "CRIADO";
   const count = championship.participantes.length;
   const number = Number(amount);
   const manualKnockout = format === "ELIMINATORIO" && knockoutMode === "manual";
@@ -77,15 +78,15 @@ export default function ChampionshipDetails() {
 
   return <main className="resource-page championship-details">
     <Link href="/campeonatos" className="back-link">← Voltar aos campeonatos</Link>{connectionNotice}<Link href={`/campeonatos/${id}/classificacao`} target="_blank" rel="noopener noreferrer" className="back-link">Abrir classificação ao vivo ↗</Link> <Link href={`/campeonatos/${id}/mata-mata`} target="_blank" rel="noopener noreferrer" className="back-link">Abrir mata-mata ao vivo ↗</Link>
-    <div className="detail-heading"><div><p className="eyebrow">CAMPEONATO #{championship.id}</p><h1>{championship.organizacao.nome}</h1><p>Edição {championship.edicao} <span className="resource-status championship-status" data-status={championship.status}>{statusNames[championship.status] || championship.status}</span></p></div><button type="button" className="retry-button" disabled={!canManage || pending} onClick={() => setEditing(true)}>Editar campeonato ↗</button></div>
+    <div className="detail-heading"><div><p className="eyebrow">CAMPEONATO #{championship.id}</p><h1>{championship.organizacao.nome}</h1><p>Edição {championship.edicao} <span className="resource-status championship-status" data-status={championship.status}>{statusNames[championship.status] || championship.status}</span></p></div>{authenticated && <button type="button" className="retry-button" disabled={!canManage || pending} onClick={() => setEditing(true)}>Editar campeonato ↗</button>}</div>
     {isAdmin && <ChampionshipIdentification championship={championship} onSaved={updated => { setChampionship(updated); setNotice("Organização e edição atualizadas com sucesso."); }} />}
     {notice && <p role="status" className="organization-notice">{notice}</p>}
     {error && <p role="alert" className="form-error">{error}</p>}
     <section className="detail-section" aria-labelledby="participants-title"><h2 id="participants-title">Participantes <span>({count})</span></h2><div className="selected-participants">{championship.participantes.map((participant) => <article key={participant.id} className="selected-participant"><strong>{participant.jogador.apelido || participant.jogador.nome}</strong><small>{participant.jogador.nome}</small><small>{participant.equipe.nome}</small>{(!participant.ativo || !participant.jogador.ativo || !participant.equipe.ativo) && <small>Cadastro inativo</small>}</article>)}</div></section>
-    <section className="creation-panel start-panel" aria-labelledby="start-title"><h2 id="start-title">{canManage ? "Pronto para começar?" : "Competição iniciada"}</h2>
-      {canManage ? <form onSubmit={async (event) => {
+    <section className="creation-panel start-panel" aria-labelledby="start-title"><h2 id="start-title">{championship.status === "CRIADO" ? "Pronto para começar?" : "Competição iniciada"}</h2>
+      {!authenticated ? <p className="form-note">Entre na sua conta pelo menu para editar ou iniciar o campeonato.</p> : canManage ? <form onSubmit={async (event) => {
         event.preventDefault();
-        if (!configValid || !groupsValid || !tiesValid || count < 4 || submitting.current) return;
+        if (!authenticated || !configValid || !groupsValid || !tiesValid || count < 4 || submitting.current) return;
         submitting.current = true; setPending(true); setError(""); setNotice("");
         const payload = format === "MISTA_PARCIAL" ? { formato: format, jogosPorParticipante: number, quantidadeClassificados: Number(qualifiers) } : manualKnockout ? { confrontosPrimeiraRodada: manualTies } : manual ? { grupos: groups, quantidadeClassificados: Number(qualifiers), turnoEreturno: roundTrip } : (format === "MISTA" || format === "GRUPOS") ? { formato: format, turnoEreturno: roundTrip, quantidadeClassificados: Number(qualifiers), ...(format === "GRUPOS" ? { quantidadeGrupos: groupCount } : {}) } : format === "ELIMINATORIO" ? { formato: format, turnoEreturno: false } : format === "LIGA" ? { formato: format, turnoEreturno: roundTrip } : format === "SWISS" ? { formato: format, totalRodadas: number } : { formato: format, jogosPorParticipante: number };
         try {

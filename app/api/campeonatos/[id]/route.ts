@@ -1,8 +1,11 @@
+import { requireAuthenticated } from "../../auth/authenticated";
 import { championshipRequest, type ChampionshipContext } from "../upstream";
 import { cookies } from "next/headers";
 import { sameOrigin, sessionCookie, sessionUser } from "../../auth/session";
 
 export async function DELETE(request: Request, { params }: ChampionshipContext) {
+  const authenticationError = await requireAuthenticated(request);
+  if (authenticationError) return authenticationError;
   if (!sameOrigin(request)) return Response.json({ detail: "Origem inválida." }, { status: 403 });
   const token = (await cookies()).get(sessionCookie)?.value;
   const user = token ? sessionUser(token) : null;
@@ -16,6 +19,8 @@ export async function GET(_request: Request, { params }: ChampionshipContext) {
 }
 
 export async function PUT(request: Request, { params }: ChampionshipContext) {
+  const authenticationError = await requireAuthenticated(request);
+  if (authenticationError) return authenticationError;
   let data;
   try { data = await request.json(); } catch { return Response.json({ detail: "Dados inválidos." }, { status: 400 }); }
   const positive = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value > 0;

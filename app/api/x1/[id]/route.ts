@@ -1,8 +1,11 @@
+import { requireAuthenticated } from "../../auth/authenticated";
 import { validId, x1Request } from "../upstream";
 import { cookies } from "next/headers";
 import { sameOrigin, sessionCookie, sessionUser } from "../../auth/session";
 
 export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
+  const authenticationError = await requireAuthenticated(request);
+  if (authenticationError) return authenticationError;
   if (!sameOrigin(request)) return Response.json({ detail: "Origem inválida." }, { status: 403 });
   const token = (await cookies()).get(sessionCookie)?.value;
   const user = token ? sessionUser(token) : null;
