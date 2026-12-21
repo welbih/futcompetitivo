@@ -1,3 +1,4 @@
+import { requireAuthenticated } from "../auth/authenticated";
 import { apiFetch as upstream } from "../auth/session";
 
 export async function GET() {
@@ -5,6 +6,8 @@ export async function GET() {
     const [organizations, players, teams] = await Promise.all([
       upstream("/organizacoes"), upstream("/jogadores"), upstream("/equipes"),
     ]);
+    const denied = [organizations, players, teams].find(response => response.status === 401 || response.status === 403);
+    if (denied) return Response.json(await denied.json(), { status: denied.status });
     if (!organizations.ok || !players.ok || !teams.ok) {
       return Response.json({ detail: "Não foi possível carregar as organizações, os jogadores e as equipes. Tente novamente." }, { status: 502 });
     }
@@ -15,6 +18,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const authenticationError = await requireAuthenticated(request);
+  if (authenticationError) return authenticationError;
   let data;
   try { data = await request.json(); }
   catch { return Response.json({ detail: "Dados inválidos." }, { status: 400 }); }

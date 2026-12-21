@@ -19,6 +19,7 @@ function proxy(file, denied = false) {
   const route = load(file, {
     "campeonatos/partial-schedule": load("app/campeonatos/partial-schedule.ts"),
     "campeonatos/manual-ties": load("app/campeonatos/manual-ties.ts"),
+    "auth/authenticated": { requireAuthenticated: async () => null },
     "auth/admin": { requireAdmin: async () => denied ? Response.json({}, { status: 403 }) : null },
     upstream: { championshipRequest: async (id, init, action) => {
       calls.push({ id, action, body: init?.body ? JSON.parse(init.body) : undefined });
@@ -222,6 +223,7 @@ test("identification PATCH is admin-only and forwards organization and edition w
 test("identification preserves raw numeric notation for strict backend validation", async () => {
   let forwarded;
   const route = load("app/api/campeonatos/[id]/identificacao/route.ts", {
+    "auth/authenticated": { requireAuthenticated: async () => null },
     "auth/admin": { requireAdmin: async () => null },
     upstream: { championshipRequest: async (_id, init) => { forwarded = init.body; return Response.json({}); } },
   });
@@ -246,6 +248,7 @@ test("withdrawal reversal is admin-only and uses the championship participant ID
 test("withdrawal reversal forwards DELETE and preserves dependency rejection", async () => {
   let method;
   const route = load("app/api/campeonatos/[id]/participantes/[participanteId]/desistencia/route.ts", {
+    "auth/authenticated": { requireAuthenticated: async () => null },
     "auth/admin": { requireAdmin: async () => null },
     upstream: { championshipRequest: async (_id, init) => { method = init.method; return Response.json({ detail: "Etapa posterior já aberta." }, { status: 400 }); } },
   });

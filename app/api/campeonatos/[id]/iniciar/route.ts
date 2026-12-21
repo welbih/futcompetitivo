@@ -1,6 +1,9 @@
+import { requireAuthenticated } from "../../../auth/authenticated";
 import { championshipRequest, type ChampionshipContext } from "../../upstream";
 
 export async function POST(request: Request, { params }: ChampionshipContext) {
+  const authenticationError = await requireAuthenticated(request);
+  if (authenticationError) return authenticationError;
   let data;
   try { data = await request.json(); } catch { return Response.json({ detail: "Dados inválidos." }, { status: 400 }); }
   if (data?.formato === "SWISS") return Response.json({ detail: "O formato Suíço está temporariamente desativado." }, { status: 400 });

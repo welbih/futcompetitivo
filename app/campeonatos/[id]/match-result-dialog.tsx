@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import type { Championship } from "../novo/championship-form";
 import type { SchedulePhase } from "./championship-schedule";
 
-import { useAdminPermission } from "../../components/use-admin-permission";
+import { useAdminPermission, useAuthenticatedPermission } from "../../components/use-admin-permission";
 import { validYoutubeUrl } from "../../components/youtube-url";
 
 type Match = SchedulePhase["rodadas"][number]["partidas"][number];
 
 export default function MatchResultDialog({ championshipId, match, knockout = false, aggregateDifference = 0, saveWithoutFinalizingRound, onClose, onSaved }: { championshipId: number; knockout?: boolean; aggregateDifference?: number; saveWithoutFinalizingRound?: { roundId: number }; match: Match; onClose: () => void; onSaved: (championship: Championship) => void }) {
+  const authenticated = useAuthenticatedPermission();
   const isAdmin = useAdminPermission();
   const [youtubeUrl, setYoutubeUrl] = useState(match.youtubeUrl || "");
   const dialog = useRef<HTMLDialogElement>(null);
@@ -22,7 +23,7 @@ export default function MatchResultDialog({ championshipId, match, knockout = fa
   const [awayPenalties, setAwayPenalties] = useState(match.resultado?.penaltisVisitante != null ? String(match.resultado.penaltisVisitante) : "");
   const validNumber = (value: string) => value !== "" && /^\d+$/.test(value) && Number(value) <= 2147483647;
   const tied = knockout && homeScore !== "" && awayScore !== "" && Number(homeScore) - Number(awayScore) + aggregateDifference === 0;
-  const valid = !match.wo && [homeScore, awayScore].every(validNumber) && (!tied || ([homePenalties, awayPenalties].every(validNumber) && Number(homePenalties) !== Number(awayPenalties)));
+  const valid = authenticated && !match.wo && [homeScore, awayScore].every(validNumber) && (!tied || ([homePenalties, awayPenalties].every(validNumber) && Number(homePenalties) !== Number(awayPenalties)));
 
   useEffect(() => { dialog.current?.showModal(); }, []);
 

@@ -1,7 +1,10 @@
+import { requireAuthenticated } from "../../../../../auth/authenticated";
 import { validateYoutube } from "../../../../../auth/youtube";
 import { championshipRequest } from "../../../../upstream";
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string; partidaId: string }> }) {
+  const authenticationError = await requireAuthenticated(request);
+  if (authenticationError) return authenticationError;
   const { id, partidaId } = await params;
   if (!/^[1-9]\d*$/.test(partidaId) || !Number.isSafeInteger(Number(partidaId))) return Response.json({ detail: "Partida inválida." }, { status: 400 });
   let data;

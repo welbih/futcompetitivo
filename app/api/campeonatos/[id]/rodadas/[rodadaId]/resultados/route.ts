@@ -1,8 +1,11 @@
+import { requireAuthenticated } from "../../../../../auth/authenticated";
 import { championshipRequest } from "../../../../upstream";
 
 type Context = { params: Promise<{ id: string; rodadaId: string }> };
 
 export async function PUT(request: Request, { params }: Context) {
+  const authenticationError = await requireAuthenticated(request);
+  if (authenticationError) return authenticationError;
   const { id, rodadaId } = await params;
   if (!/^[1-9]\d*$/.test(rodadaId) || !Number.isSafeInteger(Number(rodadaId))) return Response.json({ detail: "Rodada inválida." }, { status: 400 });
   let data;

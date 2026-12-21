@@ -110,13 +110,13 @@ export default function ChampionshipSchedule({ withdrawn = [], currentClassifica
   const remainingGames = current?.round.partidas.filter((match) => match.status !== "FINALIZADA").length || 0;
   const visiblePhases = view === "all" ? ordered : current ? [{ ...current.phase, rodadas: [current.round] }] : [];
 
-  const canEditMatch = (match: SchedulePhase["rodadas"][number]["partidas"][number], round: SchedulePhase["rodadas"][number]) => !match.wo && ((authenticated && match.status === "FINALIZADA" && !!match.resultado) || (view !== "all" && editable && round.status === "EM_ANDAMENTO"));
+  const canEditMatch = (match: SchedulePhase["rodadas"][number]["partidas"][number], round: SchedulePhase["rodadas"][number]) => !match.wo && ((authenticated && match.status === "FINALIZADA" && !!match.resultado) || (authenticated && view !== "all" && editable && round.status === "EM_ANDAMENTO"));
   const selectedRound = selectedMatch ? rounds.find(entry => entry.round.partidas.some(match => match.id === selectedMatch.id))?.round : undefined;
   async function openStandings() {
     if (!current || nextRoundLock.current) return;
     setStandingsRoundId(current.round.id);
     setNextRoundError("");
-    if (nextRound || !editable || current.round.status === "FINALIZADA" || !roundFinished) return;
+    if (!authenticated || nextRound || !editable || current.round.status === "FINALIZADA" || !roundFinished) return;
     nextRoundLock.current = true; setOpeningNextRound(true);
     try {
       const response = await fetch(`/api/campeonatos/${championshipId}/rodadas/${current.round.id}/finalizar`, { method: "POST" });
@@ -142,7 +142,7 @@ export default function ChampionshipSchedule({ withdrawn = [], currentClassifica
 
     </div>
     }
-    {view !== "all" && editable && !showResults && !showMatrix && !showStandings && !showScorers && <p className="form-note">Clique em uma partida da rodada em andamento para informar o placar.</p>}
+    {authenticated && view !== "all" && editable && !showResults && !showMatrix && !showStandings && !showScorers && <p className="form-note">Clique em uma partida da rodada em andamento para informar o placar.</p>}
     {!totalRounds && <p className="resource-empty">Nenhuma rodada foi gerada para este campeonato.</p>}
     {visiblePhases.map((phase) => <section key={phase.id} className="schedule-phase" aria-label={`Fase ${phase.ordem}`}>
       <div className="phase-heading"><span>FASE {phase.ordem.toString().padStart(2, "0")}</span><span>{phase.tipo === "LIGA" ? "Liga" : phase.tipo === "SWISS" ? "Suíço" : phase.tipo === "GRUPOS" ? "Grupos" : phase.tipo}</span></div>
@@ -166,6 +166,7 @@ export default function ChampionshipSchedule({ withdrawn = [], currentClassifica
             nextRoundLock.current = true; setOpeningNextRound(true); setNextRoundError("");
             try {
               if (current.round.status !== "FINALIZADA") {
+                if (!authenticated) { setNextRoundError("Entre na sua conta para finalizar a rodada."); return; }
                 const response = await fetch(`/api/campeonatos/${championshipId}/rodadas/${current.round.id}/finalizar`, { method: "POST" });
                 const updated = await response.json();
                 if (!response.ok) throw new Error(updated.detail || "Não foi possível encerrar a rodada atual.");
@@ -202,7 +203,7 @@ export default function ChampionshipSchedule({ withdrawn = [], currentClassifica
       })}</div>}
     </section>)}
     </div>
-    {selectedMatch && <MatchResultDialog key={selectedMatch.id} championshipId={championshipId} match={selectedMatch} saveWithoutFinalizingRound={view === "single-v3" && selectedRound?.status === "EM_ANDAMENTO" ? { roundId: selectedRound.id } : undefined} onClose={() => setSelectedMatch(null)} onSaved={(updated) => {
+    {selectedMatch && authenticated && <MatchResultDialog key={selectedMatch.id} championshipId={championshipId} match={selectedMatch} saveWithoutFinalizingRound={view === "single-v3" && selectedRound?.status === "EM_ANDAMENTO" ? { roundId: selectedRound.id } : undefined} onClose={() => setSelectedMatch(null)} onSaved={(updated) => {
       if (view === "single-v3" && selectedMatch) {
         const updatedRound = updated.fases?.flatMap((phase) => phase.rodadas).find((round) => round.partidas.some((match) => match.id === selectedMatch.id));
         if (updatedRound?.status === "FINALIZADA") setHeldRoundId(updatedRound.id);

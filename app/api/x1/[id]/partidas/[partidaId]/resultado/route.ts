@@ -1,6 +1,9 @@
+import { requireAuthenticated } from "../../../../../auth/authenticated";
 import { validateYoutube } from "../../../../../auth/youtube";
 import { jsonBody, validId, x1Request } from "../../../../upstream";
 export async function PUT(request: Request, context: { params: Promise<{ id: string; partidaId: string }> }) {
+  const authenticationError = await requireAuthenticated(request);
+  if (authenticationError) return authenticationError;
   const { id, partidaId } = await context.params;
   if (!validId(Number(id)) || !validId(Number(partidaId))) return Response.json({ detail: "Confronto ou partida inválidos." }, { status: 400 });
   const data = await jsonBody(request);

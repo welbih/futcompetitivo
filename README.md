@@ -11,6 +11,25 @@ npm run dev
 
 Abra http://localhost:3000.
 
+## Autenticação nas alterações
+
+Todas as rotas de escrita de negócio em `/api` exigem uma sessão e verificam a
+origem da requisição antes de processar os dados. Requisições sem sessão válida
+recebem `401`; operações administrativas continuam exigindo admin. O helper de
+acesso ao backend também bloqueia escritas sem sessão e encaminha o Bearer para
+validação pela API. Login e limpeza da sessão de logout seguem seu fluxo próprio.
+
+As telas de criação, resultados e gestão disponibilizam ações de escrita apenas
+para usuários autenticados. Consultas e acompanhamento ao vivo permanecem públicos.
+
+Essa proteção pertence ao frontend/BFF. A API deve exigir autenticação nas suas
+próprias rotas de escrita para impedir chamadas diretas que contornem o frontend;
+ocultar botões ou proteger `/api` não restringe o endereço público do backend.
+
+```sh
+node --test tests/write-authentication.test.mjs
+```
+
 ## Atualizações ao vivo dos campeonatos
 
 A página individual mantém uma conexão `EventSource` com

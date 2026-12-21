@@ -1,7 +1,10 @@
+import { requireAuthenticated } from "../../../auth/authenticated";
 import { requireAdmin } from "../../../auth/admin";
 import { championshipRequest, type ChampionshipContext } from "../../upstream";
 
 export async function PATCH(request: Request, { params }: ChampionshipContext) {
+  const authenticationError = await requireAuthenticated(request);
+  if (authenticationError) return authenticationError;
   const denied = await requireAdmin(request);
   if (denied) return denied;
   let raw: string, data;

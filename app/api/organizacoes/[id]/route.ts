@@ -1,3 +1,4 @@
+import { requireAuthenticated } from "../../auth/authenticated";
 import { cookies } from "next/headers";
 import { apiFetch, sameOrigin, sessionCookie, sessionUser } from "../../auth/session";
 import { organizationWrite } from "../upstream";
@@ -12,6 +13,8 @@ async function admin(request: Request) {
 }
 
 export async function PUT(request: Request, { params }: Context) {
+  const authenticationError = await requireAuthenticated(request);
+  if (authenticationError) return authenticationError;
   const denied = await admin(request);
   if (denied) return denied;
   const { id } = await params;
@@ -20,6 +23,8 @@ export async function PUT(request: Request, { params }: Context) {
 }
 
 export async function DELETE(request: Request, { params }: Context) {
+  const authenticationError = await requireAuthenticated(request);
+  if (authenticationError) return authenticationError;
   const denied = await admin(request);
   if (denied) return denied;
   const { id } = await params;
