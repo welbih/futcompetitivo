@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { apiBase, sameOrigin, sessionCookie, sessionOptions, sessionUser } from "./session";
+import { apiBase, sameOrigin, securityResponse, sessionCookie, sessionOptions, sessionUser } from "./session";
 
 export async function GET() {
   const token = (await cookies()).get(sessionCookie)?.value;
@@ -23,7 +23,11 @@ export async function POST(request: Request) {
       body: new URLSearchParams({ grant_type: "urn:futcompetitivo:params:oauth:grant-type:password", username: data.username.trim(), password: data.password }),
       cache: "no-store", signal: AbortSignal.timeout(15000),
     });
-    const result = await response.json();
+    const normalized = await securityResponse(response);
+    const result = await normalized.json();
+    if (response.status === 401 || response.status === 403) {
+      return Response.json({ detail: result.error === "invalid_grant" ? "Usuário ou senha inválidos." : "Não foi possível autenticar. Verifique a configuração do serviço." }, { status: response.status });
+    }
     if (!response.ok) return Response.json({ detail: result.error === "invalid_grant" ? "Usuário ou senha inválidos." : "Não foi possível autenticar. Verifique a configuração do serviço." }, { status: result.error === "invalid_grant" ? 401 : 502 });
     const user = typeof result.access_token === "string" ? sessionUser(result.access_token) : null;
     if (!user || result.access_token.length > 3800) throw new Error("Sessão inválida.");
@@ -41,6 +45,7 @@ export async function DELETE(request: Request) {
   try {
     if (token) {
       const response = await fetch(`${apiBase()}/auth/logout`, { method: "POST", headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(15000) });
+      if (response.status === 403) return securityResponse(response);
       if (!response.ok && response.status !== 401) throw new Error("Falha no logout.");
     }
   } catch {

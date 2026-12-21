@@ -52,6 +52,74 @@ function routes(directory) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? routes(path.join(directory, entry.name)) : entry.name === "route.ts" ? [path.join(directory, entry.name)] : []);
 }
 
+test("backend security failures remain 401/403 even with empty or non-JSON bodies", async () => {
+  let upstreamResponse;
+  const session = load("app/api/auth/session.ts", {
+    process: { env: {} },
+    require: () => ({ cookies: async () => ({ get: () => undefined }) }),
+    fetch: async () => upstreamResponse,
+  });
+  const { championshipRequest } = load("app/api/campeonatos/upstream.ts", { require: () => session });
+  for (const status of [401, 403]) {
+    for (const body of [null, "Forbidden", "<html>Unauthorized</html>"]) {
+      upstreamResponse = new Response(body, { status, headers: { "WWW-Authenticate": "Bearer" } });
+      const result = await championshipRequest("1");
+      assert.equal(result.status, status);
+      assert.ok((await result.json()).detail.length > 0);
+    }
+    const response = await session.securityResponse(new Response(null, { status, headers: { "WWW-Authenticate": "Bearer" } }));
+    assert.equal(response.headers.get("WWW-Authenticate"), "Bearer");
+    assert.equal(response.headers.get("Cache-Control"), "no-store");
+  }
+  const detailed = await session.securityResponse(Response.json({ detail: "Permissão necessária", code: "denied" }, { status: 403 }));
+  assert.deepEqual(await detailed.json(), { detail: "Permissão necessária", code: "denied" });
+  for (const response of [Response.json({ id: 1 }, { status: 201 }), new Response(null, { status: 204 }), Response.json({ detail: "Invalid" }, { status: 400 })]) {
+    assert.equal(await session.securityResponse(response), response);
+  }
+});
+
+test("championship form options preserve backend authorization failures", async () => {
+  for (const status of [401, 403]) {
+    let calls = 0;
+    const { GET } = load("app/api/campeonatos/route.ts", {
+      require: name => name.endsWith("session") ? { apiFetch: async () => ++calls === 2 ? Response.json({ detail: "Acesso negado" }, { status }) : Response.json([]) } : {},
+    });
+    const result = await GET();
+    assert.equal(result.status, status);
+    assert.equal((await result.json()).detail, "Acesso negado");
+  }
+});
+
+test("login and logout handle empty security responses without reporting connection failures", async () => {
+  let upstreamResponse;
+  const writes = [];
+  const store = { get: () => ({ value: "existing-session" }), set: (...args) => writes.push(args) };
+  const globals = {
+    process: { env: { FUTCOMPETITIVO_CLIENT_ID: "client", FUTCOMPETITIVO_CLIENT_SECRET: "secret" } },
+    URLSearchParams,
+    require: () => ({ cookies: async () => store }),
+    fetch: async () => upstreamResponse,
+  };
+  const session = load("app/api/auth/session.ts", globals);
+  const route = load("app/api/auth/route.ts", { ...globals, require: name => name === "next/headers" ? { cookies: async () => store } : session });
+  for (const status of [401, 403]) {
+    upstreamResponse = new Response(null, { status });
+    const result = await route.POST(new Request("http://localhost/api/auth", { method: "POST", body: JSON.stringify({ username: "user", password: "password" }) }));
+    assert.equal(result.status, status);
+    assert.ok((await result.json()).detail);
+  }
+  upstreamResponse = Response.json({ error: "invalid_grant" }, { status: 400 });
+  const invalid = await route.POST(new Request("http://localhost/api/auth", { method: "POST", body: JSON.stringify({ username: "user", password: "wrong" }) }));
+  assert.equal(invalid.status, 401);
+  assert.equal((await invalid.json()).detail, "Usuário ou senha inválidos.");
+  upstreamResponse = new Response(null, { status: 403 });
+  assert.equal((await route.DELETE(new Request("http://localhost/api/auth", { method: "DELETE" }))).status, 403);
+  assert.equal(writes.length, 0);
+  upstreamResponse = new Response(null, { status: 401 });
+  assert.equal((await route.DELETE(new Request("http://localhost/api/auth", { method: "DELETE" }))).status, 204);
+  assert.equal(writes.length, 1);
+});
+
 test("every business write route returns 401 before body parsing, params or upstream calls", async () => {
   let checked = 0;
   for (const file of routes("app/api")) {
