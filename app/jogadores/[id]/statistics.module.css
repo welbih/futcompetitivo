@@ -56,6 +56,13 @@
 .empty,.message { padding:24px 20px; color:var(--muted); font-size:13px; line-height:1.8; }
 .message { border:1px solid var(--line); border-radius:14px; margin-bottom:24px; }
 .note { color:var(--muted); font-size:12px; line-height:1.9; margin-top:24px; }
+@media(min-width:1001px) {
+  .origins { grid-template-rows:repeat(8,auto); align-items:stretch; gap:20px 28px; }
+  /* Share rows for the heading, summary and six record cards across both origins. */
+  .originSection { display:grid; grid-row:1 / span 8; grid-template-rows:subgrid; }
+  .originHeading { margin-bottom:0; }
+  .originSection > div,.records { display:contents; }
+}
 @media(max-width:1000px) { .origins { grid-template-columns:minmax(0,1fr); gap:48px; } }
 @media(max-width:760px) {
   .page { padding:20px 16px 40px; }
