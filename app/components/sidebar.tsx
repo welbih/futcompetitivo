@@ -9,6 +9,7 @@ const items = [
   { label: "Campeonatos", href: "/campeonatos", icon: "cup" },
   { label: "X1", href: "/x1", icon: "duel" },
   { label: "Jogadores", href: "/jogadores", icon: "player" },
+  { label: "Confrontos", href: "/confrontos", icon: "duel" },
   { label: "Equipes", href: "/equipes", icon: "team" },
   { label: "Organizações", href: "/organizacoes", icon: "organization" },
 ];
