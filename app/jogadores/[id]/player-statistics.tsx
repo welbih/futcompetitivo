@@ -56,9 +56,8 @@ function RecordMatch({ match, player }: { match: MatchRecord; player: Player }) 
 }
 
 function RivalRecords({ title, rivals, kind }: { title: string; rivals: Rival[]; kind: "vitorias" | "derrotas" }) {
-  if (!rivals.length) return null;
   return <section className={`${styles.record} ${kind === "vitorias" ? styles.fregues : styles.carrasco}`}><div className={styles.sectionHeading}><p className="eyebrow">CONFRONTOS DIRETOS</p><h3>{title}</h3><p>{kind === "vitorias" ? "Contra quem mais venceu, com mais vitórias do que derrotas." : "Contra quem mais perdeu, com mais derrotas do que vitórias."}</p></div>
-    <ul className={styles.rivals}>{rivals.map(rival => <li key={rival.adversario.id}><div className={styles.rivalHeading}><Link href={`/jogadores/${rival.adversario.id}`}>{name(rival.adversario)}</Link><strong>{rival[kind]} <small>{kind === "vitorias" ? "vitórias" : "derrotas"}</small></strong></div><p>{rival.totalConfrontos} {rival.totalConfrontos === 1 ? "confronto" : "confrontos"}</p><dl className={styles.rivalStats}><div><dt>Vitórias</dt><dd>{rival.vitorias}</dd></div><div><dt>Empates</dt><dd>{rival.empates}</dd></div><div><dt>Derrotas</dt><dd>{rival.derrotas}</dd></div></dl></li>)}</ul>
+    {!rivals.length ? <p className={styles.empty}>Este jogador não tem {kind === "vitorias" ? "freguês" : "carrasco"} nesta modalidade.</p> : <ul className={styles.rivals}>{rivals.map(rival => <li key={rival.adversario.id}><div className={styles.rivalHeading}><Link href={`/jogadores/${rival.adversario.id}`}>{name(rival.adversario)}</Link><strong>{rival[kind]} <small>{kind === "vitorias" ? "vitórias" : "derrotas"}</small></strong></div><p>{rival.totalConfrontos} {rival.totalConfrontos === 1 ? "confronto" : "confrontos"}</p><dl className={styles.rivalStats}><div><dt>Vitórias</dt><dd>{rival.vitorias}</dd></div><div><dt>Empates</dt><dd>{rival.empates}</dd></div><div><dt>Derrotas</dt><dd>{rival.derrotas}</dd></div></dl></li>)}</ul>}
   </section>;
 }
 
