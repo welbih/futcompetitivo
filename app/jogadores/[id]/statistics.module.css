@@ -62,6 +62,8 @@
   .originSection { display:grid; grid-row:1 / span 8; grid-template-rows:subgrid; }
   .originHeading { margin-bottom:0; }
   .originSection > div,.records { display:contents; }
+  .fregues { grid-row:7; }
+  .carrasco { grid-row:8; }
 }
 @media(max-width:1000px) { .origins { grid-template-columns:minmax(0,1fr); gap:48px; } }
 @media(max-width:760px) {

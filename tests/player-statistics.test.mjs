@@ -139,9 +139,11 @@ test("rival leaders from the API preserve ties, counts and separate origin eligi
   assert.ok(x1Html.includes('href="/jogadores/2">Adversário A</a>'));
   assert.ok(x1Html.includes("<dt>Vitórias</dt><dd>1</dd>") && x1Html.includes("<dt>Derrotas</dt><dd>4</dd>"));
   assert.ok(!x1Html.includes("Adversário B") && !x1Html.includes("Adversário C"));
+  assert.ok(!x1Html.includes("<h3>Maior freguês</h3>"));
+  assert.ok(x1Html.includes("<h3>Maior carrasco</h3>"));
 });
 
-test("empty rival lists describe lack of advantage even when wins and losses exist", async () => {
+test("empty rival lists hide both cards even when wins and losses exist", async () => {
   const view = page();
   view.render();
   for (const [index, origin] of ["CAMPEONATO", "X1"].entries()) {
@@ -152,6 +154,7 @@ test("empty rival lists describe lack of advantage even when wins and losses exi
   }
   await settle();
   const html = view.html();
-  assert.equal(html.split("Você ainda não tem vantagem em vitórias sobre nenhum adversário nesta modalidade.").length - 1, 2);
-  assert.equal(html.split("Nenhum adversário tem vantagem em vitórias sobre você nesta modalidade.").length - 1, 2);
+  assert.ok(!html.includes("<h3>Maior freguês</h3>"));
+  assert.ok(!html.includes("<h3>Maior carrasco</h3>"));
+  assert.ok(html.includes("<h3>Maior goleada aplicada</h3>"));
 });
