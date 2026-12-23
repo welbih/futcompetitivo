@@ -114,3 +114,44 @@ test("changing player aborts both requests and ignores late responses", async ()
   assert.ok(!html.includes("<dd>99</dd>"));
   assert.ok(html.includes("Carregando estatísticas de Campeonatos") && html.includes("Carregando estatísticas de X1"));
 });
+
+test("rival leaders from the API preserve ties, counts and separate origin eligibility", async () => {
+  const view = page();
+  view.render();
+  const rival = (id, apelido, vitorias, derrotas) => ({
+    adversario: { id, nome: apelido, apelido }, totalConfrontos: vitorias + derrotas + 2, vitorias, derrotas, empates: 2,
+  });
+  const championship = statistics("CAMPEONATO", 30);
+  championship.maioresFregueses = [rival(2, "Adversário A", 4, 1), rival(3, "Adversário B", 4, 2)];
+  championship.maioresCarrascos = [rival(4, "Adversário C", 5, 6)];
+  const x1 = statistics("X1", 10);
+  x1.maioresCarrascos = [rival(2, "Adversário A", 1, 4)];
+  view.requests[0].resolve(Response.json(championship));
+  view.requests[1].resolve(Response.json(x1));
+  await settle();
+  const html = view.html();
+  const split = html.indexOf('id="title-X1"');
+  const championshipsHtml = html.slice(0, split), x1Html = html.slice(split);
+  assert.ok(championshipsHtml.includes('href="/jogadores/2">Adversário A</a>'));
+  assert.ok(championshipsHtml.includes('href="/jogadores/3">Adversário B</a>'));
+  assert.ok(championshipsHtml.includes('href="/jogadores/4">Adversário C</a>'));
+  assert.ok(championshipsHtml.includes("<dt>Vitórias</dt><dd>5</dd>") && championshipsHtml.includes("<dt>Derrotas</dt><dd>6</dd>"));
+  assert.ok(x1Html.includes('href="/jogadores/2">Adversário A</a>'));
+  assert.ok(x1Html.includes("<dt>Vitórias</dt><dd>1</dd>") && x1Html.includes("<dt>Derrotas</dt><dd>4</dd>"));
+  assert.ok(!x1Html.includes("Adversário B") && !x1Html.includes("Adversário C"));
+});
+
+test("empty rival lists describe lack of advantage even when wins and losses exist", async () => {
+  const view = page();
+  view.render();
+  for (const [index, origin] of ["CAMPEONATO", "X1"].entries()) {
+    const data = statistics(origin, 6);
+    data.resumo.vitorias = 3;
+    data.resumo.derrotas = 3;
+    view.requests[index].resolve(Response.json(data));
+  }
+  await settle();
+  const html = view.html();
+  assert.equal(html.split("Você ainda não tem vantagem em vitórias sobre nenhum adversário nesta modalidade.").length - 1, 2);
+  assert.equal(html.split("Nenhum adversário tem vantagem em vitórias sobre você nesta modalidade.").length - 1, 2);
+});
