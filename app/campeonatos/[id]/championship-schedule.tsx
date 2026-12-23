@@ -10,6 +10,7 @@ import GroupMatrices from "./group-matrices";
 import GroupStandings from "./group-standings";
 import ChampionshipStandings from "./championship-standings";
 import ChampionshipScorers from "./championship-scorers";
+import ChampionshipResults from "./championship-results";
 import type { OfficialClassification } from "./provisional-standings";
 import { playerRecords, type PlayerRecord } from "./player-record";
 import MatchResultDialog from "./match-result-dialog";
@@ -75,6 +76,7 @@ function completedActiveRound(phases: SchedulePhase[]) {
 export default function ChampionshipSchedule({ withdrawn = [], currentClassification, phases, participants, championshipId, editable, onUpdated, classifications, leagueStage = false, groupStage = false, qualifiedCount, groupQualifiedIds }: { withdrawn?: number[]; currentClassification?: OfficialClassification; groupQualifiedIds?: number[]; groupStage?: boolean; leagueStage?: boolean; qualifiedCount?: number; phases: SchedulePhase[]; participants: Participant[]; championshipId: number; classifications?: OfficialClassification[]; editable: boolean; onUpdated: (championship: Championship) => void }) {
   const authenticated = useAuthenticatedPermission();
   const [live, setLive] = useState(false);
+  const [history, setHistory] = useState(false);
   const [selectedMatch, setSelectedMatch] = useState<SchedulePhase["rodadas"][number]["partidas"][number] | null>(null);
   const [view, setView] = useState<"all" | "single" | "single-v2" | "single-v3">("single-v3");
   const [resultsRoundId, setResultsRoundId] = useState<number | null>(() => completedActiveRound(phases));
@@ -87,6 +89,8 @@ export default function ChampionshipSchedule({ withdrawn = [], currentClassifica
   const nextRoundLock = useRef(false);
   const [roundIndex, setRoundIndex] = useState<number | null>(null);
   const ordered = [...phases].sort((a, b) => a.ordem - b.ordem);
+  const historyGroups = groupStage || phases.some(phase => phase.tipo === "GRUPOS");
+  const hasMatchHistory = leagueStage || historyGroups || phases.some(phase => phase.tipo === "LIGA");
   const rounds = ordered.flatMap((phase) => [...phase.rodadas].sort((a, b) => a.numero - b.numero).map((round) => ({ phase, round })));
   const totalRounds = rounds.length;
   const activeIndex = rounds.findIndex(({ round }) => round.status === "EM_ANDAMENTO");
@@ -128,9 +132,12 @@ export default function ChampionshipSchedule({ withdrawn = [], currentClassifica
   }
   return <section className="schedule" aria-labelledby="schedule-title">
     <div className="schedule-heading"><div><p className="eyebrow">DENTRO DE CAMPO</p><h2 id="schedule-title">{groupStage ? "Fase de grupos" : leagueStage ? "Fase de liga" : "Agenda do campeonato"}</h2></div><span>{totalRounds} rodada(s)</span></div>
-    <div className="schedule-view-options"><button type="button" aria-pressed={live} onClick={() => setLive(value => !value)}>{live ? "Voltar às rodadas" : "Classificação atual"}</button></div>
+    <div className="schedule-view-options"><button type="button" aria-pressed={live} onClick={() => { setHistory(false); setLive(value => !value); }}>{live ? "Voltar às rodadas" : "Classificação atual"}</button>
+      {hasMatchHistory && <button type="button" aria-pressed={history} onClick={() => { setLive(false); setHistory(value => !value); }}>{history ? "Voltar às rodadas" : "Jogos e resultados"}</button>}
+    </div>
     {live && (groupStage ? phases.map(phase => <GroupStandings withdrawn={withdrawn} key={phase.id} phase={phase} rounds={phase.rodadas.filter(round => round.status !== "PENDENTE")} roundNumber={Math.max(0, ...phase.rodadas.filter(round => round.status !== "PENDENTE").map(round => round.numero))} complete={!editable} qualifiedIds={groupQualifiedIds} live />) : <ChampionshipStandings withdrawn={withdrawn} rounds={phases.flatMap(phase => phase.rodadas.filter(round => round.status !== "PENDENTE"))} participants={participants} official={currentClassification} final={!editable && !leagueStage} league={!leagueStage} qualifiedCount={qualifiedCount} stageComplete={leagueStage && !editable} />)}
-    <div hidden={live}>
+    {history && hasMatchHistory && <ChampionshipResults phases={phases} groupStage={historyGroups} />}
+    <div hidden={live || history}>
     {authenticated && totalRounds > 0 && <div className="form-grid round-review"><div><label htmlFor={`review-round-${championshipId}`}>Revisar rodada</label><select id={`review-round-${championshipId}`} value={current?.round.id ?? ""} onChange={event => { const entry = rounds.find(item => item.round.id === Number(event.target.value)); if (!entry) return; setView("single-v3"); setHeldRoundId(entry.round.id); setStandingsRoundId(null); setScorersRoundId(null); setMatrixRoundId(null); setResultsRoundId(entry.round.status === "FINALIZADA" ? entry.round.id : null); }}>{rounds.map(({ phase, round }) => <option key={round.id} value={round.id}>{ordered.length > 1 ? `Fase ${phase.ordem} · ` : ""}Rodada {round.numero} — {roundStatus[round.status] || round.status}</option>)}</select><p className="form-note">Selecione uma rodada anterior e toque na partida para corrigir o placar. Resultados por W.O. não podem ser editados. Alterações que afetem um mata-mata já criado estão sujeitas às regras da API.</p></div></div>}
     {!leagueStage && !groupStage && <div className="schedule-controls">
       <div className="schedule-view-options" role="group" aria-label="Visualização da agenda">
